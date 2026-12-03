@@ -1,37 +1,84 @@
 name: Currency Intelligence PRO
+
 on:
   workflow_dispatch:
   schedule:
     - cron: '35 18 * * 1-5'
+
 permissions:
   contents: write
   pages: write
   id-token: write
+
 concurrency:
   group: currency-pro
   cancel-in-progress: false
+
 jobs:
   update:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+
     env:
       OMP_NUM_THREADS: '2'
       OPENBLAS_NUM_THREADS: '2'
+
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: pip install -r requirements.txt
-      - run: python -m unittest -v
-      - run: python engine.py
-      - run: |
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Run scientific tests
+        run: python -m unittest -v
+
+      - name: Run financial engine
+        run: python engine.py
+
+      - name: Verify generated files
+        run: |
+          ls -lah docs
+          test -s docs/index.html
+          test -s docs/pro_state.json
+          test -s docs/pro_data.json
+          python -m json.tool docs/pro_state.json > /dev/null
+          python -m json.tool docs/pro_data.json > /dev/null
+
+      - name: Save portfolio and research data
+        run: |
           git config user.name currency-bot
           git config user.email currency-bot@users.noreply.github.com
           git add docs/pro_state.json docs/pro_data.json
           git diff --cached --quiet || (git commit -m 'Update PRO research ledger' && git push)
-      - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload website artifact
+        uses: actions/upload-pages-artifact@v3
         with:
-          path: docs
-      - uses: actions/deploy-pages@v4
+          name: github-pages
+          path: ./docs
+          retention-days: 1
+
+  deploy:
+    needs: update
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    steps:
+      - name: Deploy website
+        id: deployment
+        uses: actions/deploy-pages@v4
+        with:
+          artifact_name: github-pages
