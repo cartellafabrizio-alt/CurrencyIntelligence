@@ -93,3 +93,46 @@ def execute(s,r,date):
         if c in r and c not in s['positions'] and len(s['positions'])<3 and s['cash']>=amount:
             s['cash']-=amount;s['positions'][c]={'qty':amount*r[c]*(1-COST),'cost':amount,'last':r[c],'date':date};s['log'].append({'date':date,'action':'ACQUISTA','currency':c,'eur':amount})
     s['pending']=None
+
+def decide(s,p,champ,r,date):
+    nav=value(s,r); sell=[]; buy={}; actions=[]
+    scores={} if not champ else {row.currency:float(getattr(row,champ)-2*COST-BENCH*H/252-.25*row.vol) for row in p.itertuples() if row.currency in r}
+    # Fixed conservative policy; no leverage. No forced purchase. Hysteresis for switching.
+    for c,pos in s['positions'].items():
+        pnl=pos['qty']/r.get(c,pos['last'])*(1-COST)/pos['cost']-1
+        exit_=c in r and (pnl<=-.08 or (champ is not None and c in scores and scores[c]<-.005))
+        if exit_:sell.append(c)
+        actions.append({'currency':c,'action':'VENDI' if exit_ else 'MANTIENI','reason':'Limite perdita o segnale deteriorato' if exit_ else 'Nessuna uscita qualificata'})
+    # Switch only if the new forecast clears an additional round-trip hurdle.
+    if champ and len(s['positions'])==3 and not sell:
+        alternatives=[(v,c) for c,v in scores.items() if c not in s['positions']]
+        current=[(scores[c],c) for c in s['positions'] if c in scores]
+        if alternatives and current:
+            best,new=max(alternatives); worst,old=min(current)
+            if best>max(.005,worst+2*COST+.005):
+                sell.append(old)
+                for a in actions:
+                    if a['currency']==old:a.update(action='SOSTITUISCI',reason='Alternativa con margine previsto superiore ai costi',replacement=new)
+    held=set(s['positions'])-set(sell); cash=s['cash']+sum(s['positions'][c]['qty']/r[c]*(1-COST) for c in sell)
+    exposure=sum(s['positions'][c]['qty']/r.get(c,s['positions'][c]['last'])*(1-COST) for c in held)
+    for c,score in sorted(scores.items(),key=lambda z:-z[1]):
+        if score<=.005 or c in s['positions'] or len(held)+len(buy)>=3:continue
+        amount=round(min(MAX_WEIGHT*nav,cash,max(0,MAX_TOTAL*nav-exposure)),2)
+        if amount<100:continue
+        buy[c]=amount;cash-=amount;exposure+=amount;actions.append({'currency':c,'action':'ACQUISTA','eur':amount,'reason':'Segnale sperimentale positivo dopo costi e penalità rischio'})
+    if not actions:actions=[{'action':'ATTENDI','reason':'Nessun modello o segnale qualificato'}]
+    return {'date':date,'sell':sell,'buy':buy,'actions':actions,'model':champ}
+
+def save(path,obj):
+    tmp=path.with_suffix('.tmp');tmp.write_text(json.dumps(obj,allow_nan=False,ensure_ascii=False));tmp.replace(path)
+def run(q):
+    OUT.mkdir(exist_ok=True); date=q.index[-1]; day=date.date().isoformat(); age=(dt.datetime.now(dt.timezone.utc).date()-date.date()).days
+    if age<0 or age>5 or q.iloc[-1].count()<15:raise ValueError('Dati obsoleti o incompleti: nessuna operazione')
+    pred=forecasts(q); bt=assess(pred,q); champ,report=select(bt,date,q); r={k:float(v) for k,v in q.iloc[-1].dropna().items()}; path=OUT/'pro_state.json';s=json.loads(path.read_text()) if path.exists() else fresh_state()
+    if not s['history'] or s['history'][-1]['date']<day:
+        if s['pending'] and s['pending']['date']!=q.index[-2].date().isoformat():s['pending']=None
+        execute(s,r,day)
+        for c,p in s['positions'].items():p['last']=r.get(c,p['last'])
+        nav=value(s,r);s['history'].append({'date':day,'value':nav}); plan=decide(s,pred[pred.date==date],champ,r,day);s['pending']=plan;s['decisions'].append(plan);save(path,s)
+    save(OUT/'pro_data.json',{'date':day,'rates':r,'cost':COST,'benchmark':BENCH,'model':champ,'report':report,'version':VERSION,'state':s,'generated':dt.datetime.now(dt.timezone.utc).isoformat()})
+if __name__=='__main__':run(fetch())
