@@ -1,0 +1,40 @@
+name: Currency Intelligence ACFM
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '50 18 * * 1-5'
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+concurrency:
+  group: currency-pro
+  cancel-in-progress: false
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r requirements.txt
+      - run: python acfm.py
+      - run: |
+          git config user.name currency-bot
+          git config user.email currency-bot@users.noreply.github.com
+          git add docs/acfm_state.json
+          git diff --cached --quiet || (git commit -m 'ACFM paper ledger' && git push)
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: docs
+  deploy:
+    needs: update
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/deploy-pages@v4
+        id: deployment
