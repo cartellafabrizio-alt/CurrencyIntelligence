@@ -290,6 +290,54 @@
       "net": -0.005360386044383603,
       "score": -0.012697428349642308,
       "macro_available": 3
+    },
+    {
+      "date": "2026-12-10",
+      "currency": "USD",
+      "gross": 0.0018778078297782986,
+      "net": -0.004195294238256819,
+      "score": -0.009711868613011767,
+      "macro_available": 0
+    },
+    {
+      "date": "2026-12-10",
+      "currency": "GBP",
+      "gross": 0.0020001394484690585,
+      "net": -0.003987813768103976,
+      "score": -0.007663192239353329,
+      "macro_available": 0
+    },
+    {
+      "date": "2026-12-10",
+      "currency": "CAD",
+      "gross": 0.0020263309593948815,
+      "net": -0.003967844499983331,
+      "score": -0.009089320859436636,
+      "macro_available": 0
+    },
+    {
+      "date": "2026-12-10",
+      "currency": "CNY",
+      "gross": 0.002098021748986501,
+      "net": -0.00489219863192325,
+      "score": -0.010360786670379747,
+      "macro_available": 0
+    },
+    {
+      "date": "2026-12-10",
+      "currency": "MXN",
+      "gross": 6.755637359179539e-05,
+      "net": -0.006908500322586608,
+      "score": -0.016264508923014506,
+      "macro_available": 0
+    },
+    {
+      "date": "2026-12-10",
+      "currency": "ZAR",
+      "gross": 0.0010528113098313948,
+      "net": -0.005930118116345917,
+      "score": -0.013263110100442043,
+      "macro_available": 0
     }
   ],
   "history": [
@@ -316,78 +364,82 @@
     {
       "date": "2026-12-09",
       "value": 10000.0
+    },
+    {
+      "date": "2026-12-10",
+      "value": 10000.0
     }
   ],
   "log": [],
-  "date": "2026-12-09",
+  "date": "2026-12-10",
   "nav": 10000.0,
   "latest": [
     {
-      "date": "2026-12-09",
+      "date": "2026-12-10",
       "currency": "USD",
-      "gross": 0.0020497217046088205,
-      "net": -0.00401050752956178,
-      "score": -0.009540217401377725,
-      "macro_available": 3
+      "gross": 0.0018778078297782986,
+      "net": -0.004195294238256819,
+      "score": -0.009711868613011767,
+      "macro_available": 0
     },
     {
-      "date": "2026-12-09",
+      "date": "2026-12-10",
       "currency": "GBP",
-      "gross": 0.003218324347086526,
-      "net": -0.002778915755418776,
-      "score": -0.006474316972340457,
-      "macro_available": 3
+      "gross": 0.0020001394484690585,
+      "net": -0.003987813768103976,
+      "score": -0.007663192239353329,
+      "macro_available": 0
     },
     {
-      "date": "2026-12-09",
+      "date": "2026-12-10",
       "currency": "CAD",
-      "gross": 0.0005116074989863255,
-      "net": -0.0054735068031013245,
-      "score": -0.01056861538985746,
-      "macro_available": 3
+      "gross": 0.0020263309593948815,
+      "net": -0.003967844499983331,
+      "score": -0.009089320859436636,
+      "macro_available": 0
     },
     {
-      "date": "2026-12-09",
+      "date": "2026-12-10",
       "currency": "CNY",
-      "gross": 0.0023217882899909904,
-      "net": -0.0046699929935465345,
-      "score": -0.010148501899191581,
-      "macro_available": 3
+      "gross": 0.002098021748986501,
+      "net": -0.00489219863192325,
+      "score": -0.010360786670379747,
+      "macro_available": 0
     },
     {
-      "date": "2026-12-09",
+      "date": "2026-12-10",
       "currency": "MXN",
-      "gross": 0.00032817453990996795,
-      "net": -0.006649700120557767,
-      "score": -0.01599756244625656,
-      "macro_available": 3
+      "gross": 6.755637359179539e-05,
+      "net": -0.006908500322586608,
+      "score": -0.016264508923014506,
+      "macro_available": 0
     },
     {
-      "date": "2026-12-09",
+      "date": "2026-12-10",
       "currency": "ZAR",
-      "gross": 0.0016265455137593593,
-      "net": -0.005360386044383603,
-      "score": -0.012697428349642308,
-      "macro_available": 3
+      "gross": 0.0010528113098313948,
+      "net": -0.005930118116345917,
+      "score": -0.013263110100442043,
+      "macro_available": 0
     }
   ],
   "coefficients": {
-    "momentum": 0.0001754737810393253,
-    "reversal": -0.000943408143452377,
-    "vol": -0.0007980108173401307,
-    "relative": -5.285894166995346e-05,
-    "risk": -0.000625496381688752,
-    "inflation": 0.0003103184645732264,
-    "growth": 2.875195813700941e-05,
+    "momentum": 0.00039175437416341267,
+    "reversal": -0.0009274302616805906,
+    "vol": -0.0008882155100561637,
+    "relative": -5.444040282969697e-05,
+    "risk": -0.0007124997806913836,
+    "inflation": 0.0,
+    "growth": 0.0,
     "current": 0.0,
-    "fdi": -0.001580212785213893,
+    "fdi": 0.0,
     "realrate": 0.0
   },
   "sources": {
-    "inflation": "available",
-    "growth": "available",
-    "current": "available",
-    "fdi": "available",
-    "realrate": "available"
+    "inflation": "The read operation timed out",
+    "growth": "The read operation timed out",
+    "current": "The read operation timed out",
+    "fdi": "The read operation timed out",
+    "realrate": "The read operation timed out"
   }
 }
