@@ -1,5 +1,5 @@
 """Paper trading only. ECB quotes foreign units per EUR. No broker connection."""
-import json, pathlib, urllib.request, datetime, math
+import json, pathlib, urllib.request, datetime, math, time
 import numpy as np
 import pandas as pd
 from engine_v3 import fetch
@@ -9,14 +9,36 @@ COUNTRY={'USD':'USA','GBP':'GBR','CAD':'CAN','CNY':'CHN','MXN':'MEX','ZAR':'ZAF'
 IND={'inflation':'FP.CPI.TOTL.ZG','growth':'NY.GDP.MKTP.KD.ZG','current':'BN.CAB.XOKA.GD.ZS','fdi':'BX.KLT.DINV.WD.GD.ZS','realrate':'FR.INR.RINR'}
 def spread(c,q): return POINT[c] if c in POINT else PCT[c]*q
 def net(c,a,b): return (a-spread(c,a))/(b+spread(c,b))-1
-def macro():
-    out={}; sources={}
+# Cache lives inside the existing ledger, already persisted by GitHub Actions.
+CACHE_MAX_DAYS=90
+MIN_MACRO=2  # Existing entry threshold, also applied to pending purchases.
+def macro(state):
+    out={}; sources={}; cache=state.setdefault('macro_cache',{})
+    now=datetime.datetime.now(datetime.timezone.utc)
     for key,code in IND.items():
         url=f'https://api.worldbank.org/v2/country/{";".join(COUNTRY.values())}/indicator/{code}?format=json&per_page=1000&date=2010:2026'
-        try:
-            with urllib.request.urlopen(url,timeout=25) as f: rows=json.load(f)[1]
-            out[key]={ (r['countryiso3code'],int(r['date'])):float(r['value']) for r in rows if r['value'] is not None}; sources[key]='available'
-        except Exception as e: out[key]={}; sources[key]=str(e)
+        error=''; entry=cache.get(key,{})
+        for attempt in range(3):
+            try:
+                with urllib.request.urlopen(url,timeout=25) as f: rows=json.load(f)[1]
+                vals={(r['countryiso3code'],int(r['date'])):float(r['value']) for r in rows if r['value'] is not None and math.isfinite(float(r['value']))}
+                if not vals: raise ValueError('Empty indicator')
+                # Reject incomplete responses that lose previously valid observations.
+                old={(c,int(y)) for c,y,v in entry.get('rows',[])}
+                if not old.issubset(vals): raise ValueError('Incomplete indicator response')
+                entry={'fetched_at':now.isoformat(),'rows':[[c,y,v] for (c,y),v in sorted(vals.items())]}
+                cache[key]=entry; out[key]=vals; sources[key]='available'; break
+            except Exception as e:
+                error=str(e)
+                if attempt<2: time.sleep(2**(attempt+1))
+        else:
+            try:
+                age=(now-datetime.datetime.fromisoformat(entry['fetched_at'])).total_seconds()/86400
+                if not 0<=age<=CACHE_MAX_DAYS: raise ValueError('Cache expired')
+                out[key]={(c,int(y)):float(v) for c,y,v in entry['rows']}
+                sources[key]=f'cached {entry["fetched_at"]}; {error}'
+            except (KeyError,ValueError,TypeError):
+                out[key]={}; sources[key]=f'unavailable; {error}'
     return out,sources
 
 def features(q,mac):
@@ -55,7 +77,7 @@ def run(q,mac,state):
             proceeds=p['qty']/(rates[c]+spread(c,rates[c])); s['cash']+=proceeds; del s['positions'][c]; s['log'].append({'date':day,'action':'VENDI','currency':c,'eur':proceeds,'pnl':proceeds-p['cost']})
     # Pending orders execute only at a later observed reference, never retroactively.
     for c,amount in s.get('pending',{}).items():
-        if c not in s['positions'] and len(s['positions'])<3 and s['cash']>=amount:
+        if int(today.loc[today.currency==c,list(mac)].notna().sum(axis=1).iloc[0])>=MIN_MACRO and c not in s['positions'] and len(s['positions'])<3 and s['cash']>=amount:
             s['cash']-=amount; s['positions'][c]={'qty':amount*(rates[c]-spread(c,rates[c])),'cost':amount,'date':day}; s['log'].append({'date':day,'action':'COMPRA','currency':c,'eur':amount})
     nav=s['cash']+sum(p['qty']/(rates[c]+spread(c,rates[c])) for c,p in s['positions'].items()); s['pending']={}; candidates=[]
     for (_,row),p in zip(today.iterrows(),pred):
@@ -65,11 +87,11 @@ def run(q,mac,state):
     for p in sorted(candidates,key=lambda x:x['score'],reverse=True):
         c=p['currency']; amount=min(.2*nav,reserve)
         if len(chosen)>=3 or amount<100:break
-        if p['score']<=0 or p['macro_available']<2 or c in chosen or any(abs(corr.loc[c,b])>.75 for b in chosen):continue
+        if p['score']<=0 or p['macro_available']<MIN_MACRO or c in chosen or any(abs(corr.loc[c,b])>.75 for b in chosen):continue
         s['pending'][c]=round(amount,2); reserve-=amount; chosen.append(c)
     s.update(date=day,nav=nav,latest=candidates,coefficients=beta); s['history'].append({'date':day,'value':nav}); return s
 
 def fresh():return dict(cash=10000.,positions={},pending={},forecasts=[],history=[],log=[])
 def main():
-    OUT.mkdir(exist_ok=True); path=OUT/'acfm_state.json'; s=json.loads(path.read_text()) if path.exists() else fresh(); q=fetch(); m,status=macro(); s=run(q,m,s); s['sources']=status; path.write_text(json.dumps(s,allow_nan=False,indent=2)); print(s['date'],s['nav'])
+    OUT.mkdir(exist_ok=True); path=OUT/'acfm_state.json'; s=json.loads(path.read_text()) if path.exists() else fresh(); q=fetch(); m,status=macro(s); s=run(q,m,s); s['sources']=status; path.write_text(json.dumps(s,allow_nan=False,indent=2)); print(s['date'],s['nav'])
 if __name__=='__main__':main()
